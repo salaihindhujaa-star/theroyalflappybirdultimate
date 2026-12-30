@@ -1,0 +1,2215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kingfisher Odyssey 3D — 6-Biome Flight Campaign</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #14100b;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      touch-action: none;
+    }
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+    canvas#webgl-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: ns-resize;
+    }
+    canvas#speedlines-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .glass-panel {
+      background: linear-gradient(135deg, rgba(16, 22, 20, 0.72), rgba(28, 20, 14, 0.62));
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 228, 160, 0.28);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+    .hud-pill {
+      background: rgba(12, 18, 16, 0.54);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 228, 160, 0.24);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+    }
+    .gold-btn {
+      background: linear-gradient(135deg, #f6be47 0%, #dc861b 58%, #b8600b 100%);
+      border: 1px solid rgba(255, 241, 194, 0.65);
+      box-shadow: 0 10px 28px rgba(217, 130, 24, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.55);
+      transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
+    }
+    .gold-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px) scale(1.02);
+      box-shadow: 0 14px 34px rgba(245, 185, 66, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.7);
+    }
+    .gold-btn:active {
+      transform: translateY(1px) scale(0.98);
+    }
+    .ctrl-chip {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transition: all 0.15s ease;
+    }
+    .ctrl-chip.active {
+      background: linear-gradient(135deg, rgba(245, 185, 66, 0.28), rgba(217, 130, 24, 0.22));
+      border-color: rgba(253, 214, 114, 0.85);
+      color: #fff3cc;
+      box-shadow: 0 0 14px rgba(245, 185, 66, 0.28);
+    }
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9;
+      background: radial-gradient(ellipse at center, rgba(0,0,0,0) 56%, rgba(12,10,8,0.48) 100%);
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 14px rgba(251, 191, 36, 0.45); }
+      50% { box-shadow: 0 0 26px rgba(251, 191, 36, 0.85); }
+    }
+    .boost-active { animation: pulseGlow 0.55s ease-in-out infinite; }
+    @keyframes fadeFloat {
+      0% { opacity: 0; transform: translate(-50%, 0) scale(0.75); }
+      20% { opacity: 1; transform: translate(-50%, -18px) scale(1.1); }
+      100% { opacity: 0; transform: translate(-50%, -58px) scale(0.95); }
+    }
+    .score-pop { animation: fadeFloat 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    /* Virtual Analog Joystick */
+    #virtual-joystick {
+      position: fixed;
+      left: 20px;
+      bottom: 24px;
+      width: 112px;
+      height: 112px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(255,255,255,0.08), rgba(0,0,0,0.34));
+      border: 2px solid rgba(255, 224, 150, 0.38);
+      backdrop-filter: blur(8px);
+      z-index: 35;
+      touch-action: none;
+    }
+    #joystick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 48px;
+      height: 48px;
+      margin-left: -24px;
+      margin-top: -24px;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #fcd368, #d98218);
+      border: 2px solid rgba(255,255,255,0.75);
+      box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+      pointer-events: none;
+    }
+    #virtual-boost-btn {
+      position: fixed;
+      right: 22px;
+      bottom: 36px;
+      width: 78px;
+      height: 78px;
+      border-radius: 9999px;
+      z-index: 35;
+      touch-action: none;
+    }
+    /* Custom scrollbar for level select on small screens */
+    .custom-scroll::-webkit-scrollbar { width: 5px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(255,220,140,0.3); border-radius: 999px; }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="webgl-canvas"></canvas>
+    <div class="vignette"></div>
+    <canvas id="speedlines-canvas"></canvas>
+
+    <!-- Floating Score Pop Layer -->
+    <div id="pop-layer" class="fixed inset-0 pointer-events-none z-20 overflow-hidden"></div>
+
+    <!-- Live HUD -->
+    <div id="hud" class="fixed inset-x-0 top-0 z-30 p-3 sm:p-4 flex items-start justify-between pointer-events-none">
+      <!-- Left: Score, Level & Target Progress -->
+      <div class="flex flex-col gap-2">
+        <div class="flex items-center gap-2">
+          <div class="hud-pill rounded-2xl px-3.5 py-1.5 sm:px-4 sm:py-2 flex items-baseline gap-2.5">
+            <span class="text-[10px] sm:text-xs font-semibold uppercase tracking-[0.16em] text-amber-200/80">Score</span>
+            <span id="hud-score" class="text-2xl sm:text-3xl font-extrabold text-white tabular-nums drop-shadow">0</span>
+            <span class="text-xs sm:text-sm font-semibold text-amber-200/70">/ <span id="hud-target">10</span></span>
+          </div>
+          <div class="hud-pill rounded-xl px-3 py-1.5 hidden sm:flex items-center gap-1.5">
+            <span id="hud-level-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <span id="hud-level-name" class="text-xs font-bold uppercase tracking-wider text-amber-100">Emerald Forest</span>
+          </div>
+        </div>
+        <!-- Level Progress Bar -->
+        <div class="w-40 sm:w-52 h-1.5 rounded-full bg-black/45 border border-white/15 overflow-hidden">
+          <div id="hud-progress" class="h-full bg-gradient-to-r from-amber-300 via-amber-400 to-emerald-400 transition-all duration-200" style="width: 0%;"></div>
+        </div>
+        <!-- Best + Gamepad Live Badge -->
+        <div class="flex items-center gap-2">
+          <div class="hud-pill rounded-xl px-3 py-1 flex items-center gap-1.5 w-fit">
+            <svg class="w-3 h-3 text-amber-400" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 7.1-1.01L12 2z"/>
+            </svg>
+            <span class="text-[10px] uppercase tracking-wider text-amber-100/75 font-medium">Best</span>
+            <span id="hud-best" class="text-xs font-bold text-amber-300 tabular-nums">0</span>
+          </div>
+          <div id="hud-gp-badge" class="hidden hud-pill rounded-xl px-2.5 py-1 items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300 border-emerald-400/40">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Pad
+          </div>
+        </div>
+      </div>
+
+      <!-- Center: Boost Badge -->
+      <div id="boost-indicator" class="hidden hud-pill boost-active rounded-full px-4 py-1.5 border-amber-300/60 flex items-center gap-2 mt-1">
+        <span class="w-2 h-2 rounded-full bg-amber-300 animate-ping"></span>
+        <span class="text-xs font-bold uppercase tracking-widest text-amber-200">Boost</span>
+      </div>
+
+      <!-- Right: Camera, Mute, Pause -->
+      <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+        <button id="btn-camera" title="Toggle Camera (C)" class="hud-pill rounded-xl p-2 sm:px-3 sm:py-2 text-amber-100 hover:bg-white/10 active:scale-95 transition flex items-center gap-1.5">
+          <svg class="w-4 h-4 sm:w-5 sm:h-5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+          </svg>
+          <span id="label-cam" class="hidden md:inline text-[11px] font-semibold tracking-wider uppercase">Chase</span>
+        </button>
+
+        <button id="btn-mute" title="Toggle Audio (M)" class="hud-pill rounded-xl p-2 sm:p-2.5 text-amber-100 hover:bg-white/10 active:scale-95 transition">
+          <svg id="icon-sound-on" class="w-4 h-4 sm:w-5 sm:h-5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg id="icon-sound-off" class="w-4 h-4 sm:w-5 sm:h-5 text-rose-300 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        </button>
+
+        <button id="btn-pause" title="Pause (P / Esc)" class="hud-pill rounded-xl p-2 sm:p-2.5 text-amber-100 hover:bg-white/10 active:scale-95 transition hidden">
+          <svg class="w-4 h-4 sm:w-5 sm:h-5 text-amber-300" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Subtle Low-Pass Badge -->
+    <div id="lowpass-badge" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 pointer-events-none opacity-0 transition-opacity duration-200">
+      <div class="hud-pill rounded-full px-4 py-1 text-[11px] font-bold uppercase tracking-[0.22em] text-cyan-200 border-cyan-300/40">
+        Low Pass
+      </div>
+    </div>
+
+    <!-- Virtual On-Screen Joystick Overlay -->
+    <div id="virtual-joystick" class="hidden">
+      <div id="joystick-knob"></div>
+    </div>
+    <button id="virtual-boost-btn" class="hidden gold-btn flex flex-col items-center justify-center text-amber-950 font-extrabold text-[10px] uppercase tracking-wider shadow-xl">
+      <span class="text-lg leading-none">⚡</span>
+      <span>Boost</span>
+    </button>
+
+    <!-- Start Screen Overlay -->
+    <div id="start-screen" class="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-4">
+      <div class="glass-panel rounded-3xl max-w-lg w-full p-5 sm:p-7 text-center max-h-[94vh] overflow-y-auto custom-scroll">
+        <div class="inline-flex items-center gap-2 rounded-full bg-amber-400/15 border border-amber-300/35 px-3 py-1 mb-2.5">
+          <span id="start-level-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="start-level-label" class="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200">Level 1 • Emerald Forest</span>
+        </div>
+
+        <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white drop-shadow-lg leading-tight">
+          Kingfisher <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-orange-400">Odyssey</span>
+        </h1>
+        <p class="mt-1.5 text-xs sm:text-sm text-amber-50/80">
+          6 handcrafted 3D biomes. Fly through golden rings for +3 points &amp; turbo boost.
+        </p>
+
+        <!-- Universal Controller Selector -->
+        <div class="mt-4 text-left bg-black/25 border border-white/10 rounded-2xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-200/85">Control Mode</span>
+            <span id="start-gp-status" class="text-[10px] font-semibold text-white/50 flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-white/40"></span> No Gamepad
+            </span>
+          </div>
+          <div id="start-ctrl-grid" class="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+            <button data-ctrl="mouse" class="ctrl-chip rounded-xl py-2 px-1 text-[11px] font-semibold text-white/85 flex flex-col items-center gap-0.5">
+              <span>🖱️</span><span>Mouse</span>
+            </button>
+            <button data-ctrl="keyboard" class="ctrl-chip rounded-xl py-2 px-1 text-[11px] font-semibold text-white/85 flex flex-col items-center gap-0.5">
+              <span>⌨️</span><span>Keys</span>
+            </button>
+            <button data-ctrl="touch" class="ctrl-chip rounded-xl py-2 px-1 text-[11px] font-semibold text-white/85 flex flex-col items-center gap-0.5">
+              <span>👆</span><span>Touch</span>
+            </button>
+            <button data-ctrl="joystick" class="ctrl-chip rounded-xl py-2 px-1 text-[11px] font-semibold text-white/85 flex flex-col items-center gap-0.5">
+              <span>🕹️</span><span>V-Stick</span>
+            </button>
+            <button data-ctrl="gamepad" class="ctrl-chip rounded-xl py-2 px-1 text-[11px] font-semibold text-white/85 flex flex-col items-center gap-0.5">
+              <span>🎮</span><span>Pad</span>
+            </button>
+          </div>
+          <div id="start-ctrl-hint" class="mt-2 text-[10px] text-amber-100/65 text-center">
+            Move mouse up/down to climb &amp; dive. Press Space or Click for boost flap.
+          </div>
+        </div>
+
+        <div class="mt-4 flex flex-col sm:flex-row gap-2.5">
+          <button id="btn-start" class="gold-btn flex-1 py-3.5 rounded-2xl text-base font-extrabold text-amber-950 tracking-wide uppercase">
+            Start Flight
+          </button>
+          <button id="btn-open-levels" class="hud-pill py-3.5 px-5 rounded-2xl text-sm font-bold text-amber-100 hover:bg-white/10 active:scale-95 transition uppercase tracking-wider">
+            Levels (6)
+          </button>
+        </div>
+
+        <div class="mt-3 text-[11px] text-amber-100/60 flex items-center justify-center gap-3">
+          <span>Stars: <strong id="start-total-stars" class="text-amber-300">0</strong>/18</span>
+          <span>•</span>
+          <span>Press <strong class="text-white/80">C</strong> for Bird-Eye Cam</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Select Screen -->
+    <div id="level-screen" class="fixed inset-0 z-40 hidden items-center justify-center p-3 sm:p-4 bg-black/35">
+      <div class="glass-panel rounded-3xl max-w-2xl w-full p-5 sm:p-6 max-h-[92vh] flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-300">Biome Campaign</div>
+            <h2 class="text-2xl font-extrabold text-white">Select Destination</h2>
+          </div>
+          <button id="btn-close-levels" class="hud-pill rounded-xl px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-amber-100 hover:bg-white/10">
+            Back
+          </button>
+        </div>
+        <div id="level-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 overflow-y-auto custom-scroll pr-1"></div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-screen" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/35">
+      <div class="glass-panel rounded-3xl max-w-md w-full p-6 text-center">
+        <div class="text-xs font-bold uppercase tracking-[0.22em] text-amber-300 mb-1">Paused</div>
+        <h2 class="text-3xl font-extrabold text-white">Flight On Hold</h2>
+
+        <!-- Controller Selector inside Pause Menu -->
+        <div class="mt-4 text-left bg-black/25 border border-white/10 rounded-2xl p-3">
+          <div class="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-200/85 mb-2">Switch Controller</div>
+          <div id="pause-ctrl-grid" class="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+            <button data-ctrl="mouse" class="ctrl-chip rounded-xl py-2 px-1 text-[10px] font-semibold text-white/85 flex flex-col items-center"><span>🖱️</span><span>Mouse</span></button>
+            <button data-ctrl="keyboard" class="ctrl-chip rounded-xl py-2 px-1 text-[10px] font-semibold text-white/85 flex flex-col items-center"><span>⌨️</span><span>Keys</span></button>
+            <button data-ctrl="touch" class="ctrl-chip rounded-xl py-2 px-1 text-[10px] font-semibold text-white/85 flex flex-col items-center"><span>👆</span><span>Touch</span></button>
+            <button data-ctrl="joystick" class="ctrl-chip rounded-xl py-2 px-1 text-[10px] font-semibold text-white/85 flex flex-col items-center"><span>🕹️</span><span>V-Stick</span></button>
+            <button data-ctrl="gamepad" class="ctrl-chip rounded-xl py-2 px-1 text-[10px] font-semibold text-white/85 flex flex-col items-center"><span>🎮</span><span>Pad</span></button>
+          </div>
+        </div>
+
+        <div class="mt-5 flex flex-col gap-2.5">
+          <button id="btn-resume" class="gold-btn w-full py-3 rounded-2xl text-sm font-extrabold text-amber-950 uppercase tracking-wider">Resume Flight</button>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btn-pause-restart" class="hud-pill py-2.5 rounded-xl text-xs font-bold text-amber-100 hover:bg-white/10 uppercase">Restart</button>
+            <button id="btn-pause-menu" class="hud-pill py-2.5 rounded-xl text-xs font-bold text-amber-100 hover:bg-white/10 uppercase">Menu</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory / Next Level Screen -->
+    <div id="victory-screen" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/30">
+      <div class="glass-panel rounded-3xl max-w-sm w-full p-6 sm:p-7 text-center">
+        <div class="text-xs font-bold uppercase tracking-[0.24em] text-emerald-300 mb-1">Biome Cleared!</div>
+        <h2 id="vic-title" class="text-2xl sm:text-3xl font-extrabold text-white">Emerald Forest</h2>
+
+        <div id="vic-stars" class="mt-3 text-3xl tracking-widest text-amber-400 drop-shadow">★★★</div>
+
+        <div class="mt-4 grid grid-cols-2 gap-3">
+          <div class="rounded-2xl bg-black/30 border border-white/10 p-3">
+            <div class="text-[10px] uppercase tracking-widest text-amber-200/75 font-semibold">Score</div>
+            <div id="vic-score" class="text-2xl font-extrabold text-white tabular-nums mt-0.5">0</div>
+          </div>
+          <div class="rounded-2xl bg-amber-500/15 border border-amber-300/30 p-3">
+            <div class="text-[10px] uppercase tracking-widest text-amber-200/90 font-semibold">Best</div>
+            <div id="vic-best" class="text-2xl font-extrabold text-amber-300 tabular-nums mt-0.5">0</div>
+          </div>
+        </div>
+
+        <div class="mt-5 flex flex-col gap-2.5">
+          <button id="btn-next-level" class="gold-btn w-full py-3.5 rounded-2xl text-sm font-extrabold text-amber-950 uppercase tracking-wider">
+            Next Biome →
+          </button>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btn-vic-replay" class="hud-pill py-2.5 rounded-xl text-xs font-bold text-amber-100 hover:bg-white/10 uppercase">Replay</button>
+            <button id="btn-vic-levels" class="hud-pill py-2.5 rounded-xl text-xs font-bold text-amber-100 hover:bg-white/10 uppercase">Levels</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-screen" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-black/30">
+      <div class="glass-panel rounded-3xl max-w-sm w-full p-6 sm:p-7 text-center">
+        <div class="text-xs font-bold uppercase tracking-[0.25em] text-rose-300 mb-1">Flight Ended</div>
+        <h2 id="go-biome" class="text-2xl sm:text-3xl font-extrabold text-white">Canyon Impact</h2>
+
+        <div class="mt-4 grid grid-cols-2 gap-3">
+          <div class="rounded-2xl bg-black/30 border border-white/10 p-3.5">
+            <div class="text-[10px] uppercase tracking-widest text-amber-200/75 font-semibold">Score</div>
+            <div id="go-score" class="text-2xl font-extrabold text-white tabular-nums mt-0.5">0</div>
+          </div>
+          <div class="rounded-2xl bg-amber-500/15 border border-amber-300/30 p-3.5">
+            <div class="text-[10px] uppercase tracking-widest text-amber-200/90 font-semibold">Best</div>
+            <div id="go-best" class="text-2xl font-extrabold text-amber-300 tabular-nums mt-0.5">0</div>
+          </div>
+        </div>
+
+        <div id="go-newbest" class="hidden mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 border border-amber-300/50 px-3 py-1 text-xs font-bold text-amber-200">
+          <span>★</span> New Best!
+        </div>
+
+        <div class="mt-5 flex flex-col gap-2.5">
+          <button id="btn-restart" class="gold-btn w-full py-3.5 rounded-2xl text-sm font-extrabold text-amber-950 uppercase tracking-wider">
+            Retry Biome
+          </button>
+          <button id="btn-go-levels" class="hud-pill w-full py-2.5 rounded-xl text-xs font-bold text-amber-100 hover:bg-white/10 uppercase tracking-wider">
+            Level Select
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+    // =========================================================================
+    // 1. 6-BIOME CAMPAIGN DEFINITIONS
+    // =========================================================================
+    const BIOMES = [
+      {
+        id: 0,
+        name: 'Emerald Forest',
+        subtitle: 'Mossy Canyon & River Mist',
+        targetScore: 10,
+        badgeColor: '#34d399',
+        baseSpeed: 15.5,
+        gapBase: 6.5,
+        gapMin: 5.2,
+        skyTop: '#24527a',
+        skyMid: '#df8c4c',
+        skyHorizon: '#ffd58e',
+        fogColor: '#c78149',
+        fogDensity: 0.011,
+        sunColor: '#ffe0b2',
+        sunIntensity: 2.35,
+        hemiTop: '#ffd9a8',
+        hemiBottom: '#1f443c',
+        rimColor: '#5eead4',
+        waterColor: '#1d6970',
+        waterEmissive: '#0a292d',
+        waterRoughness: 0.14,
+        waterMetalness: 0.72,
+        bankColor: '#4a3d31',
+        pipeColor: '#295b40',
+        pipeInlay: '#f2bf49',
+        pipeRoughness: 0.75,
+        foliageTrunk: '#4a3220',
+        foliageCanopy: '#2a5f2e',
+        foliageShape: 'tree',
+        sporeColor: 'rgba(255,245,175,1)',
+        sprayColor: 'rgba(220,250,255,0.85)',
+        rayColor: '#ffe09c',
+        rayOpacity: 0.068,
+        ambientFreq: 620,
+        ambientType: 'river',
+        hasWaterfall: true,
+        bloomStrength: 0.36
+      },
+      {
+        id: 1,
+        name: 'Golden Desert',
+        subtitle: 'Sandstone Ruins & Heat Haze',
+        targetScore: 15,
+        badgeColor: '#fbbf24',
+        baseSpeed: 17.0,
+        gapBase: 6.2,
+        gapMin: 4.9,
+        skyTop: '#3c6e9e',
+        skyMid: '#e8a258',
+        skyHorizon: '#ffe6ad',
+        fogColor: '#d99e57',
+        fogDensity: 0.0125,
+        sunColor: '#fff0c4',
+        sunIntensity: 2.65,
+        hemiTop: '#ffefc2',
+        hemiBottom: '#7a522c',
+        rimColor: '#ffd280',
+        waterColor: '#1f8a96',
+        waterEmissive: '#0c3b40',
+        waterRoughness: 0.18,
+        waterMetalness: 0.65,
+        bankColor: '#c9975b',
+        pipeColor: '#b57b45',
+        pipeInlay: '#ffd25e',
+        pipeRoughness: 0.85,
+        foliageTrunk: '#5c3c24',
+        foliageCanopy: '#4d7c38',
+        foliageShape: 'cactus',
+        sporeColor: 'rgba(255,224,148,0.9)',
+        sprayColor: 'rgba(245,212,150,0.85)',
+        rayColor: '#ffe4a8',
+        rayOpacity: 0.08,
+        ambientFreq: 380,
+        ambientType: 'wind',
+        hasWaterfall: false,
+        bloomStrength: 0.32
+      },
+      {
+        id: 2,
+        name: 'Deep Ocean',
+        subtitle: 'Coral Buoys & Sea Spray',
+        targetScore: 20,
+        badgeColor: '#38bdf8',
+        baseSpeed: 18.2,
+        gapBase: 6.0,
+        gapMin: 4.8,
+        skyTop: '#0e4c8a',
+        skyMid: '#3c99dc',
+        skyHorizon: '#b9ebff',
+        fogColor: '#6cb8e0',
+        fogDensity: 0.0095,
+        sunColor: '#ffffff',
+        sunIntensity: 2.4,
+        hemiTop: '#d4f3ff',
+        hemiBottom: '#0d3d59',
+        rimColor: '#7dd3fc',
+        waterColor: '#0b5c8a',
+        waterEmissive: '#05273d',
+        waterRoughness: 0.08,
+        waterMetalness: 0.82,
+        bankColor: '#3b4f5c',
+        pipeColor: '#c44b3b',
+        pipeInlay: '#f8fafc',
+        pipeRoughness: 0.52,
+        foliageTrunk: '#3a4a54',
+        foliageCanopy: '#e07a5f',
+        foliageShape: 'buoy',
+        sporeColor: 'rgba(220,248,255,0.9)',
+        sprayColor: 'rgba(235,252,255,0.95)',
+        rayColor: '#d0f0ff',
+        rayOpacity: 0.05,
+        ambientFreq: 520,
+        ambientType: 'ocean',
+        hasWaterfall: false,
+        bloomStrength: 0.3
+      },
+      {
+        id: 3,
+        name: 'Alpine Mountains',
+        subtitle: 'Glacial Pillars & Snowfall',
+        targetScore: 25,
+        badgeColor: '#bae6fd',
+        baseSpeed: 19.2,
+        gapBase: 5.8,
+        gapMin: 4.7,
+        skyTop: '#264f78',
+        skyMid: '#7fa8cc',
+        skyHorizon: '#e6f4ff',
+        fogColor: '#bdd8ed',
+        fogDensity: 0.0118,
+        sunColor: '#f0f8ff',
+        sunIntensity: 2.25,
+        hemiTop: '#eaf6ff',
+        hemiBottom: '#3c556e',
+        rimColor: '#bae6fd',
+        waterColor: '#4c86a8',
+        waterEmissive: '#1e3e52',
+        waterRoughness: 0.16,
+        waterMetalness: 0.65,
+        bankColor: '#d8e6f2',
+        pipeColor: '#66b2d6',
+        pipeInlay: '#e0f7ff',
+        pipeRoughness: 0.25,
+        foliageTrunk: '#42352c',
+        foliageCanopy: '#1f4d3f',
+        foliageShape: 'pine',
+        sporeColor: 'rgba(255,255,255,1)',
+        sprayColor: 'rgba(240,248,255,0.92)',
+        rayColor: '#e0f2ff',
+        rayOpacity: 0.06,
+        ambientFreq: 760,
+        ambientType: 'wind',
+        hasWaterfall: true,
+        bloomStrength: 0.38
+      },
+      {
+        id: 4,
+        name: 'Neon City',
+        subtitle: 'Dusk Skyline & Sky-Bridges',
+        targetScore: 30,
+        badgeColor: '#e879f9',
+        baseSpeed: 20.5,
+        gapBase: 5.6,
+        gapMin: 4.5,
+        skyTop: '#110a2e',
+        skyMid: '#59236b',
+        skyHorizon: '#ff7b54',
+        fogColor: '#361b4d',
+        fogDensity: 0.012,
+        sunColor: '#ff9a76',
+        sunIntensity: 1.9,
+        hemiTop: '#c084fc',
+        hemiBottom: '#0f172a',
+        rimColor: '#22d3ee',
+        waterColor: '#12132e',
+        waterEmissive: '#1f1045',
+        waterRoughness: 0.08,
+        waterMetalness: 0.88,
+        bankColor: '#1d2238',
+        pipeColor: '#242b47',
+        pipeInlay: '#22d3ee',
+        pipeRoughness: 0.3,
+        foliageTrunk: '#111629',
+        foliageCanopy: '#e879f9',
+        foliageShape: 'skyscraper',
+        sporeColor: 'rgba(110,231,255,1)',
+        sprayColor: 'rgba(232,121,249,0.75)',
+        rayColor: '#c084fc',
+        rayOpacity: 0.055,
+        ambientFreq: 280,
+        ambientType: 'city',
+        hasWaterfall: false,
+        bloomStrength: 0.56
+      },
+      {
+        id: 5,
+        name: 'Sunset Volcano',
+        subtitle: 'Obsidian Arches & Lava River',
+        targetScore: 35,
+        badgeColor: '#f87171',
+        baseSpeed: 22.0,
+        gapBase: 5.4,
+        gapMin: 4.4,
+        skyTop: '#240b0e',
+        skyMid: '#8a2515',
+        skyHorizon: '#ff7326',
+        fogColor: '#5c1a12',
+        fogDensity: 0.0122,
+        sunColor: '#ff9248',
+        sunIntensity: 2.35,
+        hemiTop: '#ff944d',
+        hemiBottom: '#2b0905',
+        rimColor: '#fb7185',
+        waterColor: '#d93d04',
+        waterEmissive: '#ff4800',
+        waterRoughness: 0.25,
+        waterMetalness: 0.3,
+        bankColor: '#261f1e',
+        pipeColor: '#292224',
+        pipeInlay: '#ff6a00',
+        pipeRoughness: 0.45,
+        foliageTrunk: '#1f1818',
+        foliageCanopy: '#4a251c',
+        foliageShape: 'basalt',
+        sporeColor: 'rgba(255,130,45,1)',
+        sprayColor: 'rgba(255,115,35,0.88)',
+        rayColor: '#ff7034',
+        rayOpacity: 0.075,
+        ambientFreq: 220,
+        ambientType: 'lava',
+        hasWaterfall: false,
+        bloomStrength: 0.65
+      }
+    ];
+
+    // =========================================================================
+    // 2. SAVE DATA (LOCALSTORAGE)
+    // =========================================================================
+    const STORAGE_KEY = 'kingfisher_odyssey_save_v2';
+    const defaultSave = {
+      unlockedLevel: 0,
+      bestScores: [0, 0, 0, 0, 0, 0],
+      stars: [0, 0, 0, 0, 0, 0],
+      controlMode: 'mouse'
+    };
+
+    function loadSave() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { ...defaultSave, bestScores: [...defaultSave.bestScores], stars: [...defaultSave.stars] };
+        const parsed = JSON.parse(raw);
+        return {
+          unlockedLevel: Math.min(BIOMES.length - 1, Math.max(0, Number(parsed.unlockedLevel) || 0)),
+          bestScores: BIOMES.map((_, i) => Number(parsed.bestScores?.[i]) || 0),
+          stars: BIOMES.map((_, i) => Number(parsed.stars?.[i]) || 0),
+          controlMode: parsed.controlMode || 'mouse'
+        };
+      } catch {
+        return { ...defaultSave, bestScores: [...defaultSave.bestScores], stars: [...defaultSave.stars] };
+      }
+    }
+
+    function persistSave() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+      } catch {}
+    }
+
+    const saveData = loadSave();
+
+    // =========================================================================
+    // 3. GAME STATE & CONFIG
+    // =========================================================================
+    const STATE = { START: 'start', PLAYING: 'playing', PAUSED: 'paused', VICTORY: 'victory', GAMEOVER: 'gameover' };
+    const CONFIG = {
+      WATER_Y: 0.0,
+      CEILING_Y: 16.5,
+      FLOOR_Y: 0.65,
+      PIPE_RADIUS: 1.55,
+      PIPE_SPACING_Z: 24.0,
+      PIPE_POOL_COUNT: 7,
+      BOOST_ADD_SPEED: 11.5,
+      BOOST_DURATION: 2.35,
+      SLOWMO_DURATION: 0.36,
+      SLOWMO_SCALE: 0.28,
+      CANYON_HALF_WIDTH: 14.5,
+      WORLD_LOOP_Z: 180.0
+    };
+
+    const game = {
+      mode: STATE.START,
+      levelIdx: saveData.unlockedLevel,
+      controlMode: saveData.controlMode,
+      score: 0,
+      time: 0,
+      speed: 15.5,
+      boostTimer: 0,
+      slowMoTimer: 0,
+      cameraMode: 'chase',
+      muted: false,
+      lowPassAmount: 0,
+      shakeAmount: 0,
+      targetY: 7.5,
+      birdY: 7.5,
+      birdVelY: 0,
+      birdX: 0,
+      birdPitch: 0,
+      birdRoll: 0,
+      wingPhase: 0,
+      prevWingSign: 1,
+      pipeCountSpawned: 0,
+      joyY: 0,
+      joyActive: false,
+      gamepadConnected: false,
+      gpPauseLatch: false,
+      gpBoostLatch: false
+    };
+
+    const CTRL_HINTS = {
+      mouse: 'Move mouse up/down to climb & dive. Press Space or Click for boost flap.',
+      keyboard: 'Arrow Up/Down or W/S to fly. Spacebar for boost flap. P/Esc to pause.',
+      touch: 'Slide your finger vertically anywhere on screen to control altitude.',
+      joystick: 'Drag the virtual thumbstick on the bottom-left & tap Boost on the right.',
+      gamepad: 'Left Stick / D-Pad to fly, A/Cross for boost flap, Start button to pause.'
+    };
+
+    // UI References
+    const ui = {
+      score: document.getElementById('hud-score'),
+      target: document.getElementById('hud-target'),
+      progress: document.getElementById('hud-progress'),
+      levelName: document.getElementById('hud-level-name'),
+      levelDot: document.getElementById('hud-level-dot'),
+      best: document.getElementById('hud-best'),
+      gpBadge: document.getElementById('hud-gp-badge'),
+      boostIndicator: document.getElementById('boost-indicator'),
+      lowpassBadge: document.getElementById('lowpass-badge'),
+      startScreen: document.getElementById('start-screen'),
+      startLevelDot: document.getElementById('start-level-dot'),
+      startLevelLabel: document.getElementById('start-level-label'),
+      startTotalStars: document.getElementById('start-total-stars'),
+      startGpStatus: document.getElementById('start-gp-status'),
+      startCtrlHint: document.getElementById('start-ctrl-hint'),
+      levelScreen: document.getElementById('level-screen'),
+      levelGrid: document.getElementById('level-grid'),
+      pauseScreen: document.getElementById('pause-screen'),
+      victoryScreen: document.getElementById('victory-screen'),
+      vicTitle: document.getElementById('vic-title'),
+      vicStars: document.getElementById('vic-stars'),
+      vicScore: document.getElementById('vic-score'),
+      vicBest: document.getElementById('vic-best'),
+      btnNextLevel: document.getElementById('btn-next-level'),
+      gameoverScreen: document.getElementById('gameover-screen'),
+      goBiome: document.getElementById('go-biome'),
+      goScore: document.getElementById('go-score'),
+      goBest: document.getElementById('go-best'),
+      goNewBest: document.getElementById('go-newbest'),
+      btnCamera: document.getElementById('btn-camera'),
+      labelCam: document.getElementById('label-cam'),
+      btnMute: document.getElementById('btn-mute'),
+      btnPause: document.getElementById('btn-pause'),
+      iconSoundOn: document.getElementById('icon-sound-on'),
+      iconSoundOff: document.getElementById('icon-sound-off'),
+      virtualJoystick: document.getElementById('virtual-joystick'),
+      joystickKnob: document.getElementById('joystick-knob'),
+      virtualBoostBtn: document.getElementById('virtual-boost-btn'),
+      popLayer: document.getElementById('pop-layer'),
+      speedCanvas: document.getElementById('speedlines-canvas')
+    };
+
+    // =========================================================================
+    // 4. PROCEDURAL WEB AUDIO ENGINE
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.windGain = null;
+        this.windFilter = null;
+        this.ambGain = null;
+        this.ambFilter = null;
+        this.noiseBuffer = null;
+        this.initialized = false;
+      }
+
+      init() {
+        if (this.initialized) {
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+          return;
+        }
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = game.muted ? 0 : 0.7;
+          this.masterGain.connect(this.ctx.destination);
+
+          const len = this.ctx.sampleRate * 2;
+          this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const d = this.noiseBuffer.getChannelData(0);
+          for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+
+          // Wind Rush
+          const windSrc = this.ctx.createBufferSource();
+          windSrc.buffer = this.noiseBuffer;
+          windSrc.loop = true;
+          this.windFilter = this.ctx.createBiquadFilter();
+          this.windFilter.type = 'bandpass';
+          this.windFilter.frequency.value = 420;
+          this.windFilter.Q.value = 0.8;
+          this.windGain = this.ctx.createGain();
+          this.windGain.gain.value = 0.025;
+          windSrc.connect(this.windFilter).connect(this.windGain).connect(this.masterGain);
+          windSrc.start();
+
+          // Biome Ambient Bed
+          const ambSrc = this.ctx.createBufferSource();
+          ambSrc.buffer = this.noiseBuffer;
+          ambSrc.loop = true;
+          this.ambFilter = this.ctx.createBiquadFilter();
+          this.ambFilter.type = 'lowpass';
+          this.ambFilter.frequency.value = 600;
+          this.ambGain = this.ctx.createGain();
+          this.ambGain.gain.value = 0.045;
+          ambSrc.connect(this.ambFilter).connect(this.ambGain).connect(this.masterGain);
+          ambSrc.start();
+
+          this.initialized = true;
+        } catch (err) {
+          console.warn('Web Audio skipped:', err);
+        }
+      }
+
+      setMuted(m) {
+        if (!this.masterGain || !this.ctx) return;
+        this.masterGain.gain.setTargetAtTime(m ? 0 : 0.7, this.ctx.currentTime, 0.05);
+      }
+
+      setBiomeFreq(freq) {
+        if (!this.ambFilter || !this.ctx) return;
+        this.ambFilter.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.4);
+      }
+
+      updateAmbient(speedRatio, diveAmount, lowPassAmount, active) {
+        if (!this.initialized || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        this.windFilter.frequency.setTargetAtTime(Math.min(2000, Math.max(180, 260 + speedRatio * 560 + diveAmount * 360)), now, 0.08);
+        this.windGain.gain.setTargetAtTime((active ? 0.04 : 0.015) + speedRatio * 0.085 + diveAmount * 0.05, now, 0.1);
+        this.ambGain.gain.setTargetAtTime(0.032 + lowPassAmount * 0.11, now, 0.1);
+      }
+
+      playWingFlap(intensity = 1) {
+        if (!this.initialized || !this.ctx || game.muted) return;
+        const now = this.ctx.currentTime;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(220, now);
+        filter.frequency.exponentialRampToValueAtTime(560, now + 0.06);
+        filter.frequency.exponentialRampToValueAtTime(160, now + 0.16);
+        filter.Q.value = 1.4;
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.09 * Math.min(1.4, intensity), now + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+        src.connect(filter).connect(gain).connect(this.masterGain);
+        src.start(now);
+        src.stop(now + 0.19);
+      }
+
+      playPointPing() {
+        if (!this.initialized || !this.ctx || game.muted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(740, now);
+        osc.frequency.exponentialRampToValueAtTime(1046, now + 0.09);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.11, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        osc.connect(gain).connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.27);
+      }
+
+      playGoldenRing() {
+        if (!this.initialized || !this.ctx || game.muted) return;
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5, 1174.66].forEach((f, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+          const t = now + idx * 0.04;
+          osc.frequency.setValueAtTime(f, t);
+          osc.frequency.exponentialRampToValueAtTime(f * 1.015, t + 0.7);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.11 - idx * 0.014, t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.85);
+          osc.connect(gain).connect(this.masterGain);
+          osc.start(t);
+          osc.stop(t + 0.9);
+        });
+      }
+
+      playVictoryFanfare() {
+        if (!this.initialized || !this.ctx || game.muted) return;
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'triangle';
+          const t = now + i * 0.085;
+          osc.frequency.setValueAtTime(f, t);
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(0.14, t + 0.025);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.75);
+          osc.connect(g).connect(this.masterGain);
+          osc.start(t);
+          osc.stop(t + 0.8);
+        });
+      }
+
+      playCrash(isWater = false) {
+        if (!this.initialized || !this.ctx || game.muted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const og = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(isWater ? 110 : 145, now);
+        osc.frequency.exponentialRampToValueAtTime(34, now + 0.35);
+        og.gain.setValueAtTime(0.35, now);
+        og.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+        osc.connect(og).connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.42);
+
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(isWater ? 1800 : 900, now);
+        filter.frequency.exponentialRampToValueAtTime(180, now + 0.45);
+        const ng = this.ctx.createGain();
+        ng.gain.setValueAtTime(0.28, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        src.connect(filter).connect(ng).connect(this.masterGain);
+        src.start(now);
+        src.stop(now + 0.5);
+      }
+    }
+
+    const audio = new SoundEngine();
+
+    // =========================================================================
+    // 5. PROCEDURAL CANVAS PBR TEXTURES
+    // =========================================================================
+    function createPipePBR() {
+      const size = 256;
+      const albedo = document.createElement('canvas');
+      const bump = document.createElement('canvas');
+      const rough = document.createElement('canvas');
+      albedo.width = bump.width = rough.width = size;
+      albedo.height = bump.height = rough.height = size;
+      const aCtx = albedo.getContext('2d');
+      const bCtx = bump.getContext('2d');
+      const rCtx = rough.getContext('2d');
+
+      aCtx.fillStyle = '#cfcfcf';
+      aCtx.fillRect(0, 0, size, size);
+      bCtx.fillStyle = '#808080';
+      bCtx.fillRect(0, 0, size, size);
+      rCtx.fillStyle = '#b0b0b0';
+      rCtx.fillRect(0, 0, size, size);
+
+      for (let r = 0; r < 6; r++) {
+        const y = (r / 6) * size;
+        aCtx.fillStyle = 'rgba(0,0,0,0.22)';
+        aCtx.fillRect(0, y, size, 3);
+        bCtx.fillStyle = '#252525';
+        bCtx.fillRect(0, y, size, 4);
+      }
+      for (let i = 0; i < 1200; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const v = Math.random() > 0.5 ? 255 : 0;
+        aCtx.fillStyle = `rgba(${v},${v},${v},0.08)`;
+        bCtx.fillStyle = `rgba(${v},${v},${v},0.22)`;
+        rCtx.fillStyle = `rgba(${v},${v},${v},0.16)`;
+        aCtx.fillRect(x, y, 3, 3);
+        bCtx.fillRect(x, y, 3, 3);
+        rCtx.fillRect(x, y, 3, 3);
+      }
+      const mk = (c, srgb) => {
+        const t = new THREE.CanvasTexture(c);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(1, 2);
+        if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+        return t;
+      };
+      return { map: mk(albedo, true), bumpMap: mk(bump, false), roughnessMap: mk(rough, false) };
+    }
+
+    function createWaterBumpTexture() {
+      const size = 256;
+      const c = document.createElement('canvas');
+      c.width = c.height = size;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, size, size);
+      for (let i = 0; i < 95; i++) {
+        const x = Math.random() * size, y = Math.random() * size;
+        const w = 16 + Math.random() * 44, h = 4 + Math.random() * 8;
+        const g = ctx.createRadialGradient(x, y, 1, x, y, w * 0.5);
+        g.addColorStop(0, Math.random() > 0.5 ? 'rgba(245,245,245,0.45)' : 'rgba(28,28,28,0.45)');
+        g.addColorStop(1, 'rgba(128,128,128,0)');
+        ctx.fillStyle = g;
+        ctx.save(); ctx.translate(x, y); ctx.scale(1, h / w);
+        ctx.beginPath(); ctx.arc(0, 0, w * 0.5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(4, 18);
+      return t;
+    }
+
+    function createSoftParticleTex(inner, outer) {
+      const s = 64, c = document.createElement('canvas');
+      c.width = c.height = s;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(s / 2, s / 2, 1, s / 2, s / 2, s / 2);
+      g.addColorStop(0, inner);
+      g.addColorStop(0.45, outer);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, s, s);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    }
+
+    // =========================================================================
+    // 6. THREE.JS SCENE, RENDERER, COMPOSER & SKY
+    // =========================================================================
+    const webglCanvas = document.getElementById('webgl-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas: webglCanvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(BIOMES[0].fogColor, BIOMES[0].fogDensity);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.12, 260);
+    camera.position.set(0, 8.8, 11.5);
+
+    let composer = null, bloomPass = null;
+    try {
+      composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.36, 0.65, 0.78);
+      composer.addPass(bloomPass);
+    } catch (err) {
+      console.warn('EffectComposer unavailable, using WebGLRenderer:', err);
+      composer = null;
+    }
+
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        topColor: { value: new THREE.Color(BIOMES[0].skyTop) },
+        midColor: { value: new THREE.Color(BIOMES[0].skyMid) },
+        horizonColor: { value: new THREE.Color(BIOMES[0].skyHorizon) },
+        sunDir: { value: new THREE.Vector3(0.18, 0.24, -0.95).normalize() }
+      },
+      vertexShader: `varying vec3 vW; void main(){ vec4 wp=modelMatrix*vec4(position,1.0); vW=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }`,
+      fragmentShader: `
+        uniform vec3 topColor, midColor, horizonColor, sunDir;
+        varying vec3 vW;
+        void main(){
+          vec3 d = normalize(vW);
+          float h = clamp(d.y, 0.0, 1.0);
+          vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.28, h));
+          col = mix(col, topColor, smoothstep(0.22, 0.85, h));
+          float sd = max(dot(d, sunDir), 0.0);
+          col += vec3(1.0, 0.85, 0.55) * pow(sd, 22.0) * 0.85;
+          col += vec3(1.0, 0.96, 0.85) * pow(sd, 200.0) * 1.3;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    scene.add(new THREE.Mesh(new THREE.SphereGeometry(210, 24, 16), skyMat));
+
+    const hemiLight = new THREE.HemisphereLight(BIOMES[0].hemiTop, BIOMES[0].hemiBottom, 0.9);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(BIOMES[0].sunColor, BIOMES[0].sunIntensity);
+    sunLight.position.set(16, 26, -34);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.camera.left = -22;
+    sunLight.shadow.camera.right = 22;
+    sunLight.shadow.camera.top = 24;
+    sunLight.shadow.camera.bottom = -10;
+    scene.add(sunLight);
+
+    const rimLight = new THREE.DirectionalLight(BIOMES[0].rimColor, 0.95);
+    rimLight.position.set(-14, 10, 18);
+    scene.add(rimLight);
+
+    // =========================================================================
+    // 7. ARTICULATED 3D KINGFISHER BIRD
+    // =========================================================================
+    function createKingfisherBird() {
+      const root = new THREE.Group();
+      const bodyPivot = new THREE.Group();
+      root.add(bodyPivot);
+
+      const tealMat = new THREE.MeshStandardMaterial({ color: '#0b7b8a', emissive: '#053138', emissiveIntensity: 0.25, roughness: 0.28, metalness: 0.35 });
+      const blueMat = new THREE.MeshStandardMaterial({ color: '#155fa0', roughness: 0.25, metalness: 0.42 });
+      const orangeMat = new THREE.MeshStandardMaterial({ color: '#e87924', roughness: 0.55, metalness: 0.08 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: '#f7f1e6', roughness: 0.65 });
+      const beakMat = new THREE.MeshStandardMaterial({ color: '#1f2326', roughness: 0.22, metalness: 0.3 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: '#050505', roughness: 0.05 });
+      const tipMat = new THREE.MeshStandardMaterial({ color: '#0c2c38', roughness: 0.35 });
+
+      const bodyGeo = new THREE.SphereGeometry(0.46, 16, 14);
+      bodyGeo.scale(0.88, 0.78, 1.55);
+      const bodyMesh = new THREE.Mesh(bodyGeo, tealMat);
+      bodyMesh.castShadow = true;
+      bodyPivot.add(bodyMesh);
+
+      const chestGeo = new THREE.SphereGeometry(0.41, 14, 12);
+      chestGeo.scale(0.82, 0.72, 1.25);
+      const chestMesh = new THREE.Mesh(chestGeo, orangeMat);
+      chestMesh.position.set(0, -0.1, -0.08);
+      bodyPivot.add(chestMesh);
+
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 0.22, -0.68);
+      bodyPivot.add(headGroup);
+
+      const headGeo = new THREE.SphereGeometry(0.32, 16, 14);
+      headGeo.scale(0.95, 0.92, 1.08);
+      headGroup.add(new THREE.Mesh(headGeo, tealMat));
+
+      const throatGeo = new THREE.SphereGeometry(0.22, 12, 10);
+      throatGeo.scale(0.85, 0.65, 0.85);
+      const throat = new THREE.Mesh(throatGeo, whiteMat);
+      throat.position.set(0, -0.12, -0.12);
+      headGroup.add(throat);
+
+      const beakGeo = new THREE.ConeGeometry(0.11, 0.78, 8);
+      beakGeo.rotateX(-Math.PI / 2);
+      const beak = new THREE.Mesh(beakGeo, beakMat);
+      beak.position.set(0, -0.02, -0.58);
+      headGroup.add(beak);
+
+      [-1, 1].forEach((s) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 10), eyeMat);
+        eye.position.set(s * 0.21, 0.08, -0.18);
+        headGroup.add(eye);
+        const glint = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+        glint.position.set(s * 0.24, 0.11, -0.22);
+        headGroup.add(glint);
+      });
+
+      const tailGroup = new THREE.Group();
+      tailGroup.position.set(0, 0.05, 0.66);
+      bodyPivot.add(tailGroup);
+      for (let i = -2; i <= 2; i++) {
+        const fGeo = new THREE.BoxGeometry(0.13, 0.035, 0.68);
+        fGeo.translate(0, 0, 0.3);
+        const feather = new THREE.Mesh(fGeo, i === 0 ? blueMat : tealMat);
+        feather.rotation.y = i * 0.14;
+        feather.rotation.x = 0.06;
+        tailGroup.add(feather);
+      }
+
+      const buildWing = (side) => {
+        const innerPivot = new THREE.Group();
+        innerPivot.position.set(side * 0.32, 0.12, -0.15);
+        const innerGeo = new THREE.BoxGeometry(0.95, 0.065, 0.56);
+        innerGeo.translate(side * 0.46, 0, 0.08);
+        const innerMesh = new THREE.Mesh(innerGeo, tealMat);
+        innerMesh.castShadow = true;
+        innerPivot.add(innerMesh);
+
+        const outerPivot = new THREE.Group();
+        outerPivot.position.set(side * 0.92, 0, 0.04);
+        innerPivot.add(outerPivot);
+        const outerGeo = new THREE.BoxGeometry(0.88, 0.05, 0.44);
+        outerGeo.translate(side * 0.44, 0, 0.08);
+        outerPivot.add(new THREE.Mesh(outerGeo, blueMat));
+
+        for (let f = 0; f < 4; f++) {
+          const tipGeo = new THREE.BoxGeometry(0.42 + f * 0.05, 0.025, 0.11);
+          tipGeo.translate(side * (0.2 + f * 0.02), 0, 0);
+          const tip = new THREE.Mesh(tipGeo, tipMat);
+          tip.position.set(side * 0.78, 0, -0.06 + f * 0.12);
+          tip.rotation.y = -side * (0.08 + f * 0.12);
+          outerPivot.add(tip);
+        }
+        return { innerPivot, outerPivot };
+      };
+
+      const leftWing = buildWing(-1);
+      const rightWing = buildWing(1);
+      bodyPivot.add(leftWing.innerPivot, rightWing.innerPivot);
+      return { root, bodyPivot, headGroup, tailGroup, leftWing, rightWing };
+    }
+
+    const bird = createKingfisherBird();
+    scene.add(bird.root);
+
+    // =========================================================================
+    // 8. WORLD GEOMETRY & BIOME THEME SWITCHER
+    // =========================================================================
+    const waterTex = createWaterBumpTexture();
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: BIOMES[0].waterColor,
+      emissive: BIOMES[0].waterEmissive,
+      emissiveIntensity: 0.35,
+      roughness: BIOMES[0].waterRoughness,
+      metalness: BIOMES[0].waterMetalness,
+      bumpMap: waterTex,
+      bumpScale: 0.24
+    });
+    const riverMesh = new THREE.Mesh(new THREE.PlaneGeometry(42, 220), waterMat);
+    riverMesh.rotation.x = -Math.PI / 2;
+    riverMesh.position.set(0, CONFIG.WATER_Y, -85);
+    riverMesh.receiveShadow = true;
+    scene.add(riverMesh);
+
+    const bankMat = new THREE.MeshStandardMaterial({ color: BIOMES[0].bankColor, roughness: 0.88, metalness: 0.05 });
+    const bankGeo = new THREE.BoxGeometry(16, 26, 220, 4, 4, 24);
+    const pa = bankGeo.attributes.position;
+    for (let i = 0; i < pa.count; i++) {
+      const vx = pa.getX(i), vy = pa.getY(i), vz = pa.getZ(i);
+      const n = Math.sin(vz * 0.13 + vy * 0.31) * 1.4 + Math.cos(vz * 0.29 - vx * 0.2) * 0.8;
+      if (Math.abs(vx) > 5) pa.setX(i, vx + n * 0.85);
+      if (vy > 8) pa.setY(i, vy + Math.sin(vz * 0.09) * 2.1);
+    }
+    bankGeo.computeVertexNormals();
+
+    const leftBank = new THREE.Mesh(bankGeo, bankMat);
+    leftBank.position.set(-CONFIG.CANYON_HALF_WIDTH - 6.5, 9, -85);
+    scene.add(leftBank);
+    const rightBank = new THREE.Mesh(bankGeo, bankMat);
+    rightBank.position.set(CONFIG.CANYON_HALF_WIDTH + 6.5, 9, -85);
+    scene.add(rightBank);
+
+    // Instanced Scenery (morphs colors & proportions per biome)
+    const PROP_COUNT = 88;
+    const trunkMat = new THREE.MeshStandardMaterial({ color: BIOMES[0].foliageTrunk, roughness: 0.9 });
+    const canopyMat = new THREE.MeshStandardMaterial({ color: BIOMES[0].foliageCanopy, roughness: 0.78 });
+    const trunksIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.32, 0.48, 4.4, 6), trunkMat, PROP_COUNT);
+    const canopiesIM = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(2.2, 0), canopyMat, PROP_COUNT);
+    const propData = [];
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < PROP_COUNT; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      propData.push({
+        x: side * (CONFIG.CANYON_HALF_WIDTH + 1.4 + Math.random() * 7.5),
+        y: 1.5 + Math.random() * 12.5,
+        z: -Math.random() * CONFIG.WORLD_LOOP_Z + 12,
+        scale: 0.75 + Math.random() * 0.95,
+        rot: Math.random() * Math.PI * 2
+      });
+    }
+    scene.add(trunksIM, canopiesIM);
+
+    function updateScenery(dz, shape = BIOMES[game.levelIdx].foliageShape) {
+      for (let i = 0; i < PROP_COUNT; i++) {
+        const p = propData[i];
+        p.z += dz;
+        if (p.z > 18) p.z -= CONFIG.WORLD_LOOP_Z;
+
+        if (shape === 'skyscraper') {
+          dummy.position.set(p.x, p.scale * 7, p.z);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(p.scale * 2.8, p.scale * 4.2, p.scale * 2.8);
+          dummy.updateMatrix();
+          trunksIM.setMatrixAt(i, dummy.matrix);
+
+          dummy.position.set(p.x, p.scale * 16.5, p.z);
+          dummy.scale.set(p.scale * 0.65, p.scale * 0.28, p.scale * 0.65);
+          dummy.updateMatrix();
+          canopiesIM.setMatrixAt(i, dummy.matrix);
+        } else if (shape === 'pine') {
+          dummy.position.set(p.x, p.y, p.z);
+          dummy.rotation.set(0, p.rot, 0);
+          dummy.scale.set(p.scale * 0.85, p.scale, p.scale * 0.85);
+          dummy.updateMatrix();
+          trunksIM.setMatrixAt(i, dummy.matrix);
+
+          dummy.position.set(p.x, p.y + 3.2 * p.scale, p.z);
+          dummy.scale.set(p.scale * 0.8, p.scale * 1.6, p.scale * 0.8);
+          dummy.updateMatrix();
+          canopiesIM.setMatrixAt(i, dummy.matrix);
+        } else {
+          dummy.position.set(p.x, p.y, p.z);
+          dummy.rotation.set(0, p.rot, 0);
+          dummy.scale.set(p.scale, p.scale, p.scale);
+          dummy.updateMatrix();
+          trunksIM.setMatrixAt(i, dummy.matrix);
+
+          dummy.position.set(p.x, p.y + 3.0 * p.scale, p.z);
+          dummy.scale.set(p.scale * 1.1, p.scale * 0.9, p.scale * 1.1);
+          dummy.updateMatrix();
+          canopiesIM.setMatrixAt(i, dummy.matrix);
+        }
+      }
+      trunksIM.instanceMatrix.needsUpdate = true;
+      canopiesIM.instanceMatrix.needsUpdate = true;
+    }
+
+    // Waterfall
+    const wfTex = createWaterBumpTexture();
+    wfTex.repeat.set(2, 5);
+    const waterfallMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(18, 34),
+      new THREE.MeshBasicMaterial({ color: '#d8f6ff', transparent: true, opacity: 0.42, map: wfTex })
+    );
+    waterfallMesh.position.set(0, 15, -162);
+    scene.add(waterfallMesh);
+
+    // God Rays
+    const godRayMat = new THREE.MeshBasicMaterial({
+      color: BIOMES[0].rayColor,
+      transparent: true,
+      opacity: BIOMES[0].rayOpacity,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    for (let i = 0; i < 6; i++) {
+      const ray = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 42), godRayMat);
+      ray.position.set(-8 + i * 4.5, 16, -24 - i * 18);
+      ray.rotation.z = 0.42;
+      ray.rotation.y = 0.25;
+      scene.add(ray);
+    }
+
+    // Spores / Dust / Snow / Embers Particle System
+    const SPORE_COUNT = 130;
+    const sporePos = new Float32Array(SPORE_COUNT * 3);
+    for (let i = 0; i < SPORE_COUNT; i++) {
+      sporePos[i * 3] = (Math.random() - 0.5) * 26;
+      sporePos[i * 3 + 1] = 1.0 + Math.random() * 14;
+      sporePos[i * 3 + 2] = -Math.random() * 90 + 10;
+    }
+    const sporeGeo = new THREE.BufferGeometry();
+    sporeGeo.setAttribute('position', new THREE.BufferAttribute(sporePos, 3));
+    const sporeMat = new THREE.PointsMaterial({
+      size: 0.36,
+      map: createSoftParticleTex('rgba(255,244,175,1)', 'rgba(255,195,70,0.4)'),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    scene.add(new THREE.Points(sporeGeo, sporeMat));
+
+    // Low-Pass Water/Dust/Lava Spray
+    const SPRAY_COUNT = 75;
+    const sprayPos = new Float32Array(SPRAY_COUNT * 3);
+    const sprayVel = Array.from({ length: SPRAY_COUNT }, () => new THREE.Vector3());
+    const sprayAge = new Float32Array(SPRAY_COUNT).fill(10);
+    sprayPos.fill(-20);
+    const sprayGeo = new THREE.BufferGeometry();
+    sprayGeo.setAttribute('position', new THREE.BufferAttribute(sprayPos, 3));
+    const sprayMat = new THREE.PointsMaterial({
+      size: 0.95,
+      map: createSoftParticleTex('rgba(225,250,255,0.85)', 'rgba(180,235,245,0.2)'),
+      transparent: true,
+      opacity: 0.65,
+      depthWrite: false
+    });
+    scene.add(new THREE.Points(sprayGeo, sprayMat));
+    let sprayCursor = 0;
+
+    function spawnSpray(amount) {
+      for (let i = 0; i < Math.ceil(amount * 3); i++) {
+        const idx = sprayCursor;
+        sprayCursor = (sprayCursor + 1) % SPRAY_COUNT;
+        sprayPos[idx * 3] = bird.root.position.x + (Math.random() - 0.5) * 0.9;
+        sprayPos[idx * 3 + 1] = CONFIG.WATER_Y + 0.14;
+        sprayPos[idx * 3 + 2] = bird.root.position.z + (Math.random() - 0.5) * 0.8;
+        sprayVel[idx].set((Math.random() - 0.5) * 3.8, 1.3 + Math.random() * 2.8, game.speed * 0.45 + Math.random() * 4);
+        sprayAge[idx] = 0;
+      }
+    }
+
+    function updateSpray(dt) {
+      for (let i = 0; i < SPRAY_COUNT; i++) {
+        sprayAge[i] += dt;
+        if (sprayAge[i] < 0.95) {
+          sprayPos[i * 3] += sprayVel[i].x * dt;
+          sprayPos[i * 3 + 1] += sprayVel[i].y * dt;
+          sprayPos[i * 3 + 2] += sprayVel[i].z * dt;
+          sprayVel[i].y -= 6.5 * dt;
+        } else {
+          sprayPos[i * 3 + 1] = -20;
+        }
+      }
+      sprayGeo.attributes.position.needsUpdate = true;
+    }
+
+    // Pipe & Golden Ring Pool
+    const pipePBR = createPipePBR();
+    const pipeStoneMat = new THREE.MeshStandardMaterial({
+      color: BIOMES[0].pipeColor,
+      map: pipePBR.map,
+      bumpMap: pipePBR.bumpMap,
+      bumpScale: 0.35,
+      roughnessMap: pipePBR.roughnessMap,
+      roughness: BIOMES[0].pipeRoughness,
+      metalness: 0.18
+    });
+    const pipeInlayMat = new THREE.MeshStandardMaterial({
+      color: BIOMES[0].pipeInlay,
+      emissive: BIOMES[0].pipeInlay,
+      emissiveIntensity: 0.38,
+      roughness: 0.22,
+      metalness: 0.85
+    });
+    const ringEmissiveMat = new THREE.MeshStandardMaterial({
+      color: '#ffd659',
+      emissive: '#ffaa1d',
+      emissiveIntensity: 1.55,
+      roughness: 0.18,
+      metalness: 0.9
+    });
+
+    const pipeShaftGeo = new THREE.CylinderGeometry(CONFIG.PIPE_RADIUS, CONFIG.PIPE_RADIUS * 1.04, 22, 20);
+    const pipeCapGeo = new THREE.CylinderGeometry(CONFIG.PIPE_RADIUS * 1.24, CONFIG.PIPE_RADIUS * 1.18, 0.95, 20);
+    const pipeInlayGeo = new THREE.TorusGeometry(CONFIG.PIPE_RADIUS * 1.21, 0.13, 10, 24);
+    pipeInlayGeo.rotateX(Math.PI / 2);
+    const ringGeo = new THREE.TorusGeometry(1.55, 0.16, 12, 32);
+
+    const pipePairs = [];
+    for (let i = 0; i < CONFIG.PIPE_POOL_COUNT; i++) {
+      const group = new THREE.Group();
+      const buildHalf = (isTop) => {
+        const h = new THREE.Group();
+        const shaft = new THREE.Mesh(pipeShaftGeo, pipeStoneMat);
+        shaft.position.y = isTop ? 11 : -11;
+        shaft.castShadow = true;
+        shaft.receiveShadow = true;
+        h.add(shaft);
+        const cap = new THREE.Mesh(pipeCapGeo, pipeStoneMat);
+        cap.position.y = isTop ? 0.45 : -0.45;
+        h.add(cap);
+        const inlay = new THREE.Mesh(pipeInlayGeo, pipeInlayMat);
+        inlay.position.y = isTop ? 0.92 : -0.92;
+        h.add(inlay);
+        return h;
+      };
+      const topPipe = buildHalf(true);
+      const bottomPipe = buildHalf(false);
+      const bonusRing = new THREE.Mesh(ringGeo, ringEmissiveMat);
+      bonusRing.visible = false;
+      group.add(topPipe, bottomPipe, bonusRing);
+      scene.add(group);
+      pipePairs.push({ group, topPipe, bottomPipe, bonusRing, gapY: 7.5, gapH: 6.4, passed: false, ringActive: false, ringCollected: false });
+    }
+
+    function configurePipePair(pair, zPos) {
+      const b = BIOMES[game.levelIdx];
+      game.pipeCountSpawned++;
+      const diff = Math.min(1, game.score / Math.max(1, b.targetScore));
+      const gapH = b.gapBase - diff * (b.gapBase - b.gapMin);
+      const gapY = 4.2 + Math.random() * 8.2;
+
+      pair.gapY = gapY;
+      pair.gapH = gapH;
+      pair.passed = false;
+      pair.group.position.z = zPos;
+      pair.topPipe.position.y = gapY + gapH * 0.5;
+      pair.bottomPipe.position.y = gapY - gapH * 0.5;
+
+      const showRing = game.pipeCountSpawned === 2 || Math.random() < 0.55;
+      pair.ringActive = showRing;
+      pair.ringCollected = false;
+      pair.bonusRing.visible = showRing;
+      if (showRing) {
+        pair.bonusRing.position.set(0, Math.max(2.8, Math.min(13.5, gapY + (Math.random() - 0.5) * 4.2)), -CONFIG.PIPE_SPACING_Z * 0.5);
+      }
+    }
+
+    function resetPipes() {
+      game.pipeCountSpawned = 0;
+      pipePairs.forEach((p, idx) => configurePipePair(p, -38 - idx * CONFIG.PIPE_SPACING_Z));
+    }
+
+    // Apply full biome visual theme
+    function applyBiome(idx) {
+      const b = BIOMES[idx];
+      game.levelIdx = idx;
+
+      skyMat.uniforms.topColor.value.set(b.skyTop);
+      skyMat.uniforms.midColor.value.set(b.skyMid);
+      skyMat.uniforms.horizonColor.value.set(b.skyHorizon);
+      scene.fog.color.set(b.fogColor);
+      scene.fog.density = b.fogDensity;
+
+      sunLight.color.set(b.sunColor);
+      sunLight.intensity = b.sunIntensity;
+      hemiLight.color.set(b.hemiTop);
+      hemiLight.groundColor.set(b.hemiBottom);
+      rimLight.color.set(b.rimColor);
+
+      waterMat.color.set(b.waterColor);
+      waterMat.emissive.set(b.waterEmissive);
+      waterMat.roughness = b.waterRoughness;
+      waterMat.metalness = b.waterMetalness;
+
+      bankMat.color.set(b.bankColor);
+      pipeStoneMat.color.set(b.pipeColor);
+      pipeStoneMat.roughness = b.pipeRoughness;
+      pipeInlayMat.color.set(b.pipeInlay);
+      pipeInlayMat.emissive.set(b.pipeInlay);
+      pipeInlayMat.emissiveIntensity = (idx === 4 || idx === 5) ? 1.35 : 0.38;
+
+      trunkMat.color.set(b.foliageTrunk);
+      canopyMat.color.set(b.foliageCanopy);
+      waterfallMesh.visible = b.hasWaterfall;
+      godRayMat.color.set(b.rayColor);
+      godRayMat.opacity = b.rayOpacity;
+
+      sporeMat.map = createSoftParticleTex(b.sporeColor, 'rgba(255,255,255,0.12)');
+      sporeMat.needsUpdate = true;
+      sprayMat.map = createSoftParticleTex(b.sprayColor, 'rgba(255,255,255,0.12)');
+      sprayMat.needsUpdate = true;
+
+      if (bloomPass) bloomPass.strength = b.bloomStrength;
+      audio.setBiomeFreq(b.ambientFreq);
+
+      // Show/hide banks for Deep Ocean
+      leftBank.visible = (idx !== 2);
+      rightBank.visible = (idx !== 2);
+
+      // Update HUD & Start Screen Labels
+      ui.levelName.textContent = b.name;
+      ui.levelDot.style.backgroundColor = b.badgeColor;
+      ui.target.textContent = b.targetScore;
+      ui.best.textContent = saveData.bestScores[idx];
+      ui.startLevelDot.style.backgroundColor = b.badgeColor;
+      ui.startLevelLabel.textContent = `Level ${idx + 1} • ${b.name}`;
+      ui.startTotalStars.textContent = saveData.stars.reduce((a, c) => a + c, 0);
+
+      updateScenery(0, b.foliageShape);
+      resetPipes();
+    }
+
+    // =========================================================================
+    // 9. UNIVERSAL CONTROLLER SELECTOR & INPUT HANDLING
+    // =========================================================================
+    const keys = { up: false, down: false };
+
+    function setControlMode(mode) {
+      game.controlMode = mode;
+      saveData.controlMode = mode;
+      persistSave();
+
+      document.querySelectorAll('.ctrl-chip').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.ctrl === mode);
+      });
+      ui.startCtrlHint.textContent = CTRL_HINTS[mode] || '';
+      const showVJoy = (mode === 'joystick' && game.mode === STATE.PLAYING);
+      ui.virtualJoystick.classList.toggle('hidden', !showVJoy);
+      ui.virtualBoostBtn.classList.toggle('hidden', !showVJoy);
+    }
+
+    document.querySelectorAll('.ctrl-chip').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        audio.init();
+        setControlMode(btn.dataset.ctrl);
+      });
+    });
+
+    function triggerFlapBoost() {
+      if (game.mode !== STATE.PLAYING) return;
+      audio.init();
+      game.targetY = Math.min(CONFIG.CEILING_Y, game.targetY + 2.4);
+      audio.playWingFlap(1.3);
+    }
+
+    function setTargetFromNormY(ny) {
+      const c = Math.max(0, Math.min(1, ny));
+      game.targetY = CONFIG.FLOOR_Y + (1 - c) * (CONFIG.CEILING_Y - CONFIG.FLOOR_Y);
+    }
+
+    window.addEventListener('mousemove', (e) => {
+      if (game.mode === STATE.PLAYING && game.controlMode === 'mouse') {
+        setTargetFromNormY(e.clientY / window.innerHeight);
+      }
+    }, { passive: true });
+
+    window.addEventListener('mousedown', (e) => {
+      if (game.mode === STATE.PLAYING && game.controlMode === 'mouse' && e.target === webglCanvas) {
+        triggerFlapBoost();
+      }
+    });
+
+    window.addEventListener('touchstart', (e) => {
+      audio.init();
+      if (game.mode === STATE.PLAYING && game.controlMode === 'touch' && e.touches.length > 0) {
+        setTargetFromNormY(e.touches[0].clientY / window.innerHeight);
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+      if (game.mode === STATE.PLAYING && game.controlMode === 'touch' && e.touches.length > 0) {
+        setTargetFromNormY(e.touches[0].clientY / window.innerHeight);
+      }
+    }, { passive: true });
+
+    // Virtual Analog Joystick Logic
+    let joyOrigin = { x: 0, y: 0 };
+    const handleJoyMove = (clientX, clientY) => {
+      const rect = ui.virtualJoystick.getBoundingClientRect();
+      joyOrigin.x = rect.left + rect.width / 2;
+      joyOrigin.y = rect.top + rect.height / 2;
+      const maxR = rect.width * 0.36;
+      const dx = clientX - joyOrigin.x;
+      const dy = clientY - joyOrigin.y;
+      const dist = Math.hypot(dx, dy);
+      const scale = dist > maxR ? maxR / dist : 1;
+      const kx = dx * scale;
+      const ky = dy * scale;
+      ui.joystickKnob.style.transform = `translate(${kx}px, ${ky}px)`;
+      game.joyY = ky / maxR; // -1 up, +1 down
+    };
+    const resetJoy = () => {
+      game.joyActive = false;
+      game.joyY = 0;
+      ui.joystickKnob.style.transform = 'translate(0px, 0px)';
+    };
+
+    ui.virtualJoystick.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      game.joyActive = true;
+      ui.virtualJoystick.setPointerCapture(e.pointerId);
+      handleJoyMove(e.clientX, e.clientY);
+    });
+    ui.virtualJoystick.addEventListener('pointermove', (e) => {
+      if (!game.joyActive) return;
+      handleJoyMove(e.clientX, e.clientY);
+    });
+    ui.virtualJoystick.addEventListener('pointerup', resetJoy);
+    ui.virtualJoystick.addEventListener('pointercancel', resetJoy);
+
+    ui.virtualBoostBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      triggerFlapBoost();
+    });
+
+    // Keyboard Events
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = true;
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = true;
+      if (e.code === 'Space') {
+        if (game.mode === STATE.PLAYING) { e.preventDefault(); triggerFlapBoost(); }
+      }
+      if (e.code === 'KeyC') toggleCamera();
+      if (e.code === 'KeyM') toggleMute();
+      if (e.code === 'KeyP' || e.code === 'Escape') {
+        if (game.mode === STATE.PLAYING) pauseGame();
+        else if (game.mode === STATE.PAUSED) resumeGame();
+      }
+      if (e.code === 'Enter' && game.mode === STATE.START) startGame(game.levelIdx);
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
+    });
+
+    // Gamepad API Listeners
+    window.addEventListener('gamepadconnected', () => {
+      game.gamepadConnected = true;
+      ui.startGpStatus.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Pad Connected';
+      ui.startGpStatus.className = 'text-[10px] font-bold text-emerald-300 flex items-center gap-1';
+      ui.gpBadge.classList.remove('hidden');
+      ui.gpBadge.classList.add('flex');
+    });
+    window.addEventListener('gamepaddisconnected', () => {
+      game.gamepadConnected = false;
+      ui.startGpStatus.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-white/40"></span> No Gamepad';
+      ui.startGpStatus.className = 'text-[10px] font-semibold text-white/50 flex items-center gap-1';
+      ui.gpBadge.classList.add('hidden');
+      ui.gpBadge.classList.remove('flex');
+    });
+
+    function pollGamepad(dt) {
+      if (!navigator.getGamepads) return;
+      const pads = navigator.getGamepads();
+      const pad = pads && Array.from(pads).find(Boolean);
+      if (!pad) return;
+
+      // Start button (index 9) pauses/resumes
+      const startPressed = Boolean(pad.buttons[9]?.pressed);
+      if (startPressed && !game.gpPauseLatch) {
+        if (game.mode === STATE.PLAYING) pauseGame();
+        else if (game.mode === STATE.PAUSED) resumeGame();
+      }
+      game.gpPauseLatch = startPressed;
+
+      if (game.mode !== STATE.PLAYING) return;
+
+      if (game.controlMode === 'gamepad') {
+        let axisY = pad.axes[1] || 0;
+        if (Math.abs(axisY) < 0.14) axisY = 0;
+        if (pad.buttons[12]?.pressed) axisY = -1; // D-pad Up
+        if (pad.buttons[13]?.pressed) axisY = 1;  // D-pad Down
+        game.targetY = Math.max(CONFIG.FLOOR_Y, Math.min(CONFIG.CEILING_Y, game.targetY - axisY * 18.5 * dt));
+
+        const boostPressed = Boolean(pad.buttons[0]?.pressed);
+        if (boostPressed && !game.gpBoostLatch) triggerFlapBoost();
+        game.gpBoostLatch = boostPressed;
+      }
+    }
+
+    // =========================================================================
+    // 10. LEVEL SELECT, VICTORY, PAUSE & GAME FLOW
+    // =========================================================================
+    function renderLevelSelect() {
+      ui.levelGrid.innerHTML = '';
+      BIOMES.forEach((b, idx) => {
+        const unlocked = idx <= saveData.unlockedLevel;
+        const stars = saveData.stars[idx] || 0;
+        const starStr = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+
+        const card = document.createElement('button');
+        card.disabled = !unlocked;
+        card.className = `text-left rounded-2xl p-3.5 border transition flex flex-col gap-1.5 ${
+          unlocked
+            ? 'bg-black/30 hover:bg-white/10 border-amber-300/35 active:scale-[0.98]'
+            : 'bg-black/25 border-white/10 opacity-50 cursor-not-allowed'
+        }`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-white/85">Lvl ${idx + 1}</span>
+            <span class="text-xs tracking-widest ${stars > 0 ? 'text-amber-400' : 'text-white/30'}">${unlocked ? starStr : '🔒'}</span>
+          </div>
+          <div class="font-extrabold text-sm text-white flex items-center gap-1.5 mt-0.5">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${b.badgeColor}"></span>
+            ${b.name}
+          </div>
+          <div class="text-[11px] text-amber-100/65">${b.subtitle}</div>
+          <div class="mt-1 flex items-center justify-between text-[10px] text-amber-200/80 font-semibold">
+            <span>Target: ${b.targetScore}</span>
+            <span>Best: ${saveData.bestScores[idx]}</span>
+          </div>
+        `;
+        if (unlocked) {
+          card.addEventListener('click', () => {
+            ui.levelScreen.classList.add('hidden');
+            ui.levelScreen.classList.remove('flex');
+            startGame(idx);
+          });
+        }
+        ui.levelGrid.appendChild(card);
+      });
+    }
+
+    function hideAllOverlays() {
+      [ui.startScreen, ui.levelScreen, ui.pauseScreen, ui.victoryScreen, ui.gameoverScreen].forEach((el) => {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      });
+    }
+
+    function startGame(levelIdx = game.levelIdx) {
+      audio.init();
+      applyBiome(levelIdx);
+      game.mode = STATE.PLAYING;
+      game.score = 0;
+      game.speed = BIOMES[levelIdx].baseSpeed;
+      game.boostTimer = 0;
+      game.slowMoTimer = 0;
+      game.shakeAmount = 0;
+      game.birdY = 7.5;
+      game.targetY = 7.5;
+      game.birdVelY = 0;
+      game.birdPitch = 0;
+      game.birdRoll = 0;
+
+      ui.score.textContent = '0';
+      ui.progress.style.width = '0%';
+      ui.boostIndicator.classList.add('hidden');
+      ui.btnPause.classList.remove('hidden');
+      hideAllOverlays();
+      setControlMode(game.controlMode);
+    }
+
+    function pauseGame() {
+      if (game.mode !== STATE.PLAYING) return;
+      game.mode = STATE.PAUSED;
+      ui.virtualJoystick.classList.add('hidden');
+      ui.virtualBoostBtn.classList.add('hidden');
+      ui.pauseScreen.classList.remove('hidden');
+      ui.pauseScreen.classList.add('flex');
+    }
+
+    function resumeGame() {
+      if (game.mode !== STATE.PAUSED) return;
+      game.mode = STATE.PLAYING;
+      ui.pauseScreen.classList.add('hidden');
+      ui.pauseScreen.classList.remove('flex');
+      setControlMode(game.controlMode);
+    }
+
+    function triggerVictory() {
+      if (game.mode === STATE.VICTORY) return;
+      game.mode = STATE.VICTORY;
+      audio.playVictoryFanfare();
+      ui.btnPause.classList.add('hidden');
+      ui.virtualJoystick.classList.add('hidden');
+      ui.virtualBoostBtn.classList.add('hidden');
+
+      const idx = game.levelIdx;
+      const b = BIOMES[idx];
+      if (game.score > saveData.bestScores[idx]) saveData.bestScores[idx] = game.score;
+
+      const earnedStars = game.score >= b.targetScore + 6 ? 3 : (game.score >= b.targetScore + 3 ? 2 : 1);
+      saveData.stars[idx] = Math.max(saveData.stars[idx], earnedStars);
+      if (idx + 1 < BIOMES.length && saveData.unlockedLevel < idx + 1) {
+        saveData.unlockedLevel = idx + 1;
+      }
+      persistSave();
+
+      ui.vicTitle.textContent = b.name;
+      ui.vicStars.textContent = '★'.repeat(earnedStars) + '☆'.repeat(3 - earnedStars);
+      ui.vicScore.textContent = game.score;
+      ui.vicBest.textContent = saveData.bestScores[idx];
+      ui.best.textContent = saveData.bestScores[idx];
+      ui.btnNextLevel.textContent = idx + 1 < BIOMES.length ? `Next: ${BIOMES[idx + 1].name} →` : 'All Biomes Complete! Play Lvl 1';
+      ui.victoryScreen.classList.remove('hidden');
+      ui.victoryScreen.classList.add('flex');
+    }
+
+    function triggerGameOver(isWater = false) {
+      if (game.mode === STATE.GAMEOVER || game.mode === STATE.VICTORY) return;
+      game.mode = STATE.GAMEOVER;
+      game.shakeAmount = 0.85;
+      audio.playCrash(isWater);
+      ui.btnPause.classList.add('hidden');
+      ui.virtualJoystick.classList.add('hidden');
+      ui.virtualBoostBtn.classList.add('hidden');
+
+      const idx = game.levelIdx;
+      const isNewBest = game.score > saveData.bestScores[idx];
+      if (isNewBest) {
+        saveData.bestScores[idx] = game.score;
+        persistSave();
+      }
+      ui.best.textContent = saveData.bestScores[idx];
+      ui.goBiome.textContent = BIOMES[idx].name;
+      ui.goScore.textContent = game.score;
+      ui.goBest.textContent = saveData.bestScores[idx];
+      ui.goNewBest.classList.toggle('hidden', !isNewBest);
+      ui.gameoverScreen.classList.remove('hidden');
+      ui.gameoverScreen.classList.add('flex');
+    }
+
+    function toggleCamera() {
+      game.cameraMode = game.cameraMode === 'chase' ? 'fpv' : 'chase';
+      ui.labelCam.textContent = game.cameraMode === 'chase' ? 'Chase' : 'Bird-Eye';
+      bird.headGroup.visible = game.cameraMode === 'chase';
+    }
+
+    function toggleMute() {
+      game.muted = !game.muted;
+      audio.setMuted(game.muted);
+      ui.iconSoundOn.classList.toggle('hidden', game.muted);
+      ui.iconSoundOff.classList.toggle('hidden', !game.muted);
+    }
+
+    // Button Bindings
+    document.getElementById('btn-start').addEventListener('click', () => startGame(game.levelIdx));
+    document.getElementById('btn-open-levels').addEventListener('click', () => {
+      renderLevelSelect();
+      ui.startScreen.classList.add('hidden');
+      ui.levelScreen.classList.remove('hidden');
+      ui.levelScreen.classList.add('flex');
+    });
+    document.getElementById('btn-close-levels').addEventListener('click', () => {
+      ui.levelScreen.classList.add('hidden');
+      ui.levelScreen.classList.remove('flex');
+      ui.startScreen.classList.remove('hidden');
+    });
+    ui.btnCamera.addEventListener('click', (e) => { e.stopPropagation(); audio.init(); toggleCamera(); });
+    ui.btnMute.addEventListener('click', (e) => { e.stopPropagation(); audio.init(); toggleMute(); });
+    ui.btnPause.addEventListener('click', (e) => { e.stopPropagation(); pauseGame(); });
+    document.getElementById('btn-resume').addEventListener('click', resumeGame);
+    document.getElementById('btn-pause-restart').addEventListener('click', () => startGame(game.levelIdx));
+    document.getElementById('btn-pause-menu').addEventListener('click', () => {
+      game.mode = STATE.START;
+      ui.btnPause.classList.add('hidden');
+      hideAllOverlays();
+      ui.startScreen.classList.remove('hidden');
+      ui.startTotalStars.textContent = saveData.stars.reduce((a, c) => a + c, 0);
+    });
+    document.getElementById('btn-restart').addEventListener('click', () => startGame(game.levelIdx));
+    document.getElementById('btn-go-levels').addEventListener('click', () => {
+      renderLevelSelect();
+      hideAllOverlays();
+      ui.levelScreen.classList.remove('hidden');
+      ui.levelScreen.classList.add('flex');
+    });
+    document.getElementById('btn-next-level').addEventListener('click', () => {
+      const next = game.levelIdx + 1 < BIOMES.length ? game.levelIdx + 1 : 0;
+      startGame(next);
+    });
+    document.getElementById('btn-vic-replay').addEventListener('click', () => startGame(game.levelIdx));
+    document.getElementById('btn-vic-levels').addEventListener('click', () => {
+      renderLevelSelect();
+      hideAllOverlays();
+      ui.levelScreen.classList.remove('hidden');
+      ui.levelScreen.classList.add('flex');
+    });
+
+    // =========================================================================
+    // 11. SPEED LINES & SCORE POP
+    // =========================================================================
+    const slCtx = ui.speedCanvas.getContext('2d');
+    function resizeSpeedCanvas() {
+      ui.speedCanvas.width = window.innerWidth;
+      ui.speedCanvas.height = window.innerHeight;
+    }
+    resizeSpeedCanvas();
+
+    function drawSpeedLines(intensity) {
+      const w = ui.speedCanvas.width, h = ui.speedCanvas.height;
+      slCtx.clearRect(0, 0, w, h);
+      if (intensity <= 0.03) return;
+      const cx = w * 0.5, cy = h * 0.5, maxR = Math.hypot(cx, cy);
+      const count = Math.floor(24 + intensity * 28);
+      slCtx.save(); slCtx.translate(cx, cy); slCtx.lineCap = 'round';
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + Math.sin(game.time * 18 + i * 3.7) * 0.05;
+        const r0 = maxR * (0.48 + Math.random() * 0.18), r1 = maxR * 1.05;
+        slCtx.strokeStyle = `rgba(255,240,195,${(0.08 + Math.random() * 0.15) * intensity})`;
+        slCtx.lineWidth = 1.2 + Math.random() * 1.8 * intensity;
+        slCtx.beginPath(); slCtx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); slCtx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1); slCtx.stroke();
+      }
+      slCtx.restore();
+    }
+
+    function spawnScorePop(text, cls = 'text-amber-300') {
+      const el = document.createElement('div');
+      el.className = `score-pop absolute left-1/2 top-[38%] text-3xl sm:text-4xl font-extrabold drop-shadow-lg ${cls}`;
+      el.textContent = text;
+      ui.popLayer.appendChild(el);
+      setTimeout(() => el.remove(), 920);
+    }
+
+    // =========================================================================
+    // 12. MAIN LOOP (6 CINEMATIC CAMERA MECHANICS)
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const camPos = new THREE.Vector3(0, 8.8, 11.5);
+    const camLook = new THREE.Vector3(0, 7.5, -18);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min(clock.getDelta(), 0.05);
+      pollGamepad(rawDt);
+
+      if (game.mode === STATE.PAUSED) {
+        if (composer) composer.render(); else renderer.render(scene, camera);
+        return;
+      }
+
+      let timeScale = 1.0;
+      if (game.slowMoTimer > 0) {
+        game.slowMoTimer -= rawDt;
+        timeScale = CONFIG.SLOWMO_SCALE;
+      }
+      const dt = rawDt * timeScale;
+      game.time += dt;
+
+      if (game.boostTimer > 0) {
+        game.boostTimer = Math.max(0, game.boostTimer - rawDt);
+        ui.boostIndicator.classList.remove('hidden');
+      } else {
+        ui.boostIndicator.classList.add('hidden');
+      }
+
+      const b = BIOMES[game.levelIdx];
+      const boostFactor = game.boostTimer > 0 ? 1.0 : 0.0;
+      const desiredSpeed = game.mode === STATE.PLAYING
+        ? b.baseSpeed + game.score * 0.1 + boostFactor * CONFIG.BOOST_ADD_SPEED
+        : (game.mode === STATE.START ? 10.5 : 0.0);
+
+      game.speed += (desiredSpeed - game.speed) * Math.min(1, rawDt * 6.0);
+      const dz = game.speed * dt;
+
+      if (game.mode === STATE.START) {
+        game.birdY = 7.8 + Math.sin(game.time * 1.8) * 1.1;
+        game.birdVelY = Math.cos(game.time * 1.8) * 2.0;
+        game.birdX = Math.sin(game.time * 0.9) * 1.1;
+      } else if (game.mode === STATE.PLAYING) {
+        if (keys.up) game.targetY = Math.min(CONFIG.CEILING_Y, game.targetY + 18 * rawDt);
+        if (keys.down) game.targetY = Math.max(CONFIG.FLOOR_Y, game.targetY - 18 * rawDt);
+        if (game.controlMode === 'joystick' && Math.abs(game.joyY) > 0.05) {
+          game.targetY = Math.max(CONFIG.FLOOR_Y, Math.min(CONFIG.CEILING_Y, game.targetY - game.joyY * 18.5 * rawDt));
+        }
+
+        const prevY = game.birdY;
+        game.birdY += (game.targetY - game.birdY) * Math.min(1, rawDt * 9.5);
+        game.birdVelY = (game.birdY - prevY) / Math.max(rawDt, 0.001);
+        game.birdX = Math.sin(game.time * 0.85) * 0.35;
+
+        if (game.birdY <= CONFIG.FLOOR_Y + 0.02) triggerGameOver(true);
+      } else if (game.mode === STATE.GAMEOVER) {
+        game.birdVelY -= 12 * rawDt;
+        game.birdY = Math.max(0.25, game.birdY + game.birdVelY * rawDt);
+      }
+
+      const targetPitch = Math.max(-0.58, Math.min(0.55, game.birdVelY * 0.045));
+      const targetRoll = Math.max(-0.48, Math.min(0.48, -game.birdVelY * 0.032 + Math.sin(game.time * 1.6) * 0.06));
+      game.birdPitch += (targetPitch - game.birdPitch) * Math.min(1, rawDt * 10);
+      game.birdRoll += (targetRoll - game.birdRoll) * Math.min(1, rawDt * 8);
+
+      bird.root.position.set(game.birdX, game.birdY, 0);
+      bird.bodyPivot.rotation.set(game.birdPitch, 0, game.birdRoll);
+
+      const isDiving = game.birdVelY < -2.6;
+      const isClimbing = game.birdVelY > 1.2;
+      game.wingPhase += dt * (isDiving ? 2.2 : (isClimbing ? 15.5 : 8.5));
+      const flapSin = Math.sin(game.wingPhase);
+
+      if (game.mode === STATE.PLAYING && !isDiving) {
+        const s = flapSin >= 0 ? 1 : -1;
+        if (s !== game.prevWingSign && s === -1) audio.playWingFlap(isClimbing ? 1.2 : 0.7);
+        game.prevWingSign = s;
+      }
+
+      if (isDiving) {
+        bird.leftWing.innerPivot.rotation.set(0, 0.22, -0.18);
+        bird.rightWing.innerPivot.rotation.set(0, -0.22, 0.18);
+        bird.leftWing.outerPivot.rotation.z = 0.25;
+        bird.rightWing.outerPivot.rotation.z = -0.25;
+      } else {
+        const amp = isClimbing ? 0.78 : 0.48;
+        bird.leftWing.innerPivot.rotation.set(0, 0, -flapSin * amp);
+        bird.rightWing.innerPivot.rotation.set(0, 0, flapSin * amp);
+        bird.leftWing.outerPivot.rotation.z = -Math.sin(game.wingPhase - 0.75) * (amp * 0.65);
+        bird.rightWing.outerPivot.rotation.z = Math.sin(game.wingPhase - 0.75) * (amp * 0.65);
+      }
+      bird.tailGroup.rotation.x = -game.birdPitch * 0.45 + Math.sin(game.time * 4) * 0.04;
+
+      waterTex.offset.y -= dz * 0.055;
+      wfTex.offset.y += rawDt * 0.65;
+      updateScenery(dz, b.foliageShape);
+
+      for (let i = 0; i < SPORE_COUNT; i++) {
+        sporePos[i * 3 + 2] += dz * 0.6;
+        // Alpine snow falls down; Volcano embers rise up
+        if (game.levelIdx === 3) sporePos[i * 3 + 1] -= rawDt * 2.2;
+        else if (game.levelIdx === 5) sporePos[i * 3 + 1] += rawDt * 1.9;
+        else sporePos[i * 3 + 1] += Math.sin(game.time * 2 + i) * 0.008;
+
+        if (sporePos[i * 3 + 2] > 14 || sporePos[i * 3 + 1] < 0.2 || sporePos[i * 3 + 1] > 17) {
+          sporePos[i * 3 + 2] = -Math.random() * 90;
+          sporePos[i * 3 + 1] = game.levelIdx === 3 ? 15.5 : (game.levelIdx === 5 ? 0.8 : 1 + Math.random() * 14);
+        }
+      }
+      sporeGeo.attributes.position.needsUpdate = true;
+
+      pipePairs.forEach((pair) => {
+        pair.group.position.z += dz;
+        if (pair.ringActive && !pair.ringCollected) {
+          pair.bonusRing.rotation.y += rawDt * 2.4;
+          pair.bonusRing.rotation.z = Math.sin(game.time * 3) * 0.12;
+        }
+        if (pair.group.position.z > 22) {
+          let minZ = 0;
+          pipePairs.forEach((p) => { if (p.group.position.z < minZ) minZ = p.group.position.z; });
+          configurePipePair(pair, minZ - CONFIG.PIPE_SPACING_Z);
+        }
+
+        if (game.mode === STATE.PLAYING) {
+          if (!pair.passed && pair.group.position.z > 0.6) {
+            pair.passed = true;
+            game.score += 1;
+            ui.score.textContent = game.score;
+            ui.progress.style.width = `${Math.min(100, (game.score / b.targetScore) * 100)}%`;
+            audio.playPointPing();
+            if (game.score >= b.targetScore) triggerVictory();
+          }
+
+          if (Math.abs(pair.group.position.z) < CONFIG.PIPE_RADIUS + 0.35) {
+            const topLim = pair.gapY + pair.gapH * 0.5 - 0.32;
+            const botLim = pair.gapY - pair.gapH * 0.5 + 0.32;
+            if (game.birdY > topLim || game.birdY < botLim) triggerGameOver(false);
+          }
+
+          if (pair.ringActive && !pair.ringCollected) {
+            const rz = pair.group.position.z + pair.bonusRing.position.z;
+            const ry = pair.bonusRing.position.y;
+            if (Math.abs(rz) < 1.35 && Math.abs(game.birdY - ry) < 2.05) {
+              pair.ringCollected = true;
+              pair.bonusRing.visible = false;
+              game.score += 3;
+              ui.score.textContent = game.score;
+              ui.progress.style.width = `${Math.min(100, (game.score / b.targetScore) * 100)}%`;
+              game.boostTimer = CONFIG.BOOST_DURATION;
+              game.slowMoTimer = CONFIG.SLOWMO_DURATION;
+              game.shakeAmount = 0.24;
+              audio.playGoldenRing();
+              spawnScorePop('+3 BOOST', 'text-amber-300');
+              if (game.score >= b.targetScore) triggerVictory();
+            }
+          }
+        }
+      });
+
+      const hWater = game.birdY - CONFIG.WATER_Y;
+      game.lowPassAmount = Math.max(0, Math.min(1, 1 - (hWater - 0.7) / 2.8));
+      ui.lowpassBadge.style.opacity = (game.mode === STATE.PLAYING && game.lowPassAmount > 0.25) ? '1' : '0';
+      if (game.lowPassAmount > 0.1 && game.mode !== STATE.GAMEOVER) spawnSpray(game.lowPassAmount);
+      updateSpray(rawDt);
+
+      const speedRatio = Math.max(0, Math.min(1, (game.speed - 15) / 16));
+      const diveAmount = Math.max(0, Math.min(1, -game.birdVelY / 10));
+      audio.updateAmbient(speedRatio, diveAmount, game.lowPassAmount, game.mode === STATE.PLAYING);
+
+      if (game.shakeAmount > 0) game.shakeAmount = Math.max(0, game.shakeAmount - rawDt * 1.9);
+      const sx = (Math.random() - 0.5) * game.shakeAmount;
+      const sy = (Math.random() - 0.5) * game.shakeAmount;
+
+      if (game.cameraMode === 'chase') {
+        const lagZ = 7.4 + speedRatio * 2.6 + boostFactor * 1.4;
+        camPos.x += (game.birdX * 0.55 - camPos.x) * Math.min(1, rawDt * 6.5);
+        camPos.y += (game.birdY + 1.45 - game.lowPassAmount * 0.45 - camPos.y) * Math.min(1, rawDt * 6.2);
+        camPos.z += (lagZ - camPos.z) * Math.min(1, rawDt * 5.0);
+        camera.position.set(camPos.x + sx, camPos.y + sy, camPos.z);
+        camLook.x += (game.birdX * 0.3 - camLook.x) * Math.min(1, rawDt * 8.0);
+        camLook.y += (game.birdY + game.birdPitch * 3.0 - camLook.y) * Math.min(1, rawDt * 8.0);
+        camLook.z = -18;
+        camera.lookAt(camLook);
+      } else {
+        camera.position.set(game.birdX + sx * 0.25, game.birdY + 0.16 + sy * 0.25, -0.45);
+        camera.lookAt(game.birdX * 0.5, game.birdY + game.birdPitch * 11, -24);
+      }
+
+      camera.rotation.z += game.birdRoll * 0.34 * (1 - game.lowPassAmount * 0.55);
+      camera.fov += (60 + boostFactor * 14 + diveAmount * 7 + game.lowPassAmount * 4 - camera.fov) * Math.min(1, rawDt * 5.5);
+      camera.updateProjectionMatrix();
+
+      drawSpeedLines(game.mode === STATE.PLAYING ? Math.max(boostFactor * 0.95, diveAmount * 0.55, game.lowPassAmount * 0.45) : 0);
+
+      if (composer) composer.render();
+      else renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth, h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      if (composer) composer.setSize(w, h);
+      resizeSpeedCanvas();
+    });
+
+    // Boot
+    applyBiome(game.levelIdx);
+    setControlMode(game.controlMode);
+    animate();
+  </script>
+</body>
+</html>
